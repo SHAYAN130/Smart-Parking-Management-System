@@ -1,4 +1,4 @@
-"""Flask entry point for the local Smart Parking Management System."""
+﻿"""Flask entry point for the local Smart Parking Management System."""
 
 from __future__ import annotations
 
@@ -14,11 +14,8 @@ from flask import Flask, jsonify, render_template, request
 from parking_dsa import HistoryRecord, ParkingLot, Vehicle
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-DEFAULT_DATABASE = (
-    Path("/tmp/smart-parking.db")
-    if os.environ.get("VERCEL")
-    else PROJECT_ROOT / "parking.db"
-)DEFAULT_CAPACITY = 12
+DEFAULT_DATABASE = PROJECT_ROOT / "parking.db"
+DEFAULT_CAPACITY = 12
 FIRST_HOUR_RATE = 50
 ADDITIONAL_HOUR_RATE = 30
 
