@@ -13,7 +13,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Sql Charts)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Sql Charts Network)
 
 add_executable(smart_parking WIN32
     src/main.cpp
@@ -22,11 +22,14 @@ add_executable(smart_parking WIN32
     src/DSA/ParkingGraph.cpp
     src/Database/ParkingDatabase.cpp
     src/GUI/MainWindow.cpp
+    src/Web/LocalWebServer.cpp
     include/ParkingSystem.h
     include/DSA/RegistrationHashTable.h
     include/DSA/ParkingGraph.h
     include/Database/ParkingDatabase.h
     include/GUI/MainWindow.h
+    include/Web/LocalWebServer.h
+    resources/web.qrc
 )
 
 target_include_directories(smart_parking PRIVATE include)
@@ -34,6 +37,7 @@ target_link_libraries(smart_parking PRIVATE
     Qt6::Widgets
     Qt6::Sql
     Qt6::Charts
+    Qt6::Network
 )
 
 if(MSVC)

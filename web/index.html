@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Parkwise | Smart Parking</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="Parkwise dashboard">
+          <span class="brand-mark">P</span>
+          <span><strong>parkwise</strong><small>SMART PARKING</small></span>
+        </a>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="navigation" aria-label="Main navigation">
+          <button class="nav-item active" data-page="dashboard"><span class="nav-icon">⌂</span>Overview</button>
+          <button class="nav-item" data-page="parking"><span class="nav-icon">▦</span>Parking slots</button>
+          <button class="nav-item" data-page="vehicles"><span class="nav-icon">↗</span>Vehicles</button>
+          <button class="nav-item" data-page="queue"><span class="nav-icon">☷</span>Waiting queue<span class="nav-count" id="nav-queue-count">0</span></button>
+          <button class="nav-item" data-page="history"><span class="nav-icon">◷</span>Parking history</button>
+          <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span>Settings</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="server-status"><span class="status-dot"></span><span><strong>Local system</strong><small>Connected on this PC</small></span></div>
+          <div class="sidebar-note">Your parking data stays on this computer.</div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div>
+            <div class="eyebrow">PARKING OPERATIONS</div>
+            <h1 id="page-title">Overview</h1>
+          </div>
+          <div class="topbar-actions">
+            <span class="live-pill"><span class="status-dot"></span>Live dashboard</span>
+            <button class="button button-primary" data-action="new-vehicle"><span>＋</span> Park a vehicle</button>
+          </div>
+        </header>
+
+        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+        <div id="load-error" class="error-banner" hidden></div>
+
+        <section class="page active" id="page-dashboard">
+          <div class="welcome-row">
+            <div><h2>Good day, Parking Admin <span class="wave">✦</span></h2><p>Here’s what’s happening in your parking lot right now.</p></div>
+            <div class="date-chip" id="today-label"></div>
+          </div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-top"><span>Total capacity</span><span class="metric-icon blue">▦</span></div><strong id="metric-capacity">—</strong><small>Parking spaces</small></article>
+            <article class="metric-card"><div class="metric-top"><span>Available</span><span class="metric-icon green">✓</span></div><strong id="metric-available">—</strong><small class="good-copy">Ready for vehicles</small></article>
+            <article class="metric-card"><div class="metric-top"><span>Currently parked</span><span class="metric-icon red">↗</span></div><strong id="metric-parked">—</strong><small>Active parking sessions</small></article>
+            <article class="metric-card"><div class="metric-top"><span>Waiting queue</span><span class="metric-icon amber">☷</span></div><strong id="metric-waiting">—</strong><small>Vehicles in FCFS order</small></article>
+          </div>
+          <div class="dashboard-grid">
+            <article class="panel occupancy-panel">
+              <div class="panel-heading"><div><h3>Parking occupancy</h3><p>Live view of your parking capacity</p></div><span class="subtle-tag">REAL TIME</span></div>
+              <div class="occupancy-content">
+                <div class="donut-wrap"><div class="donut" id="occupancy-donut"><div class="donut-center"><strong id="occupancy-percent">0%</strong><span>occupied</span></div></div></div>
+                <div class="occupancy-legend"><div><i class="legend-dot occupied-dot"></i><span>Occupied</span><strong id="legend-occupied">0</strong></div><div><i class="legend-dot available-dot"></i><span>Available</span><strong id="legend-available">0</strong></div><div class="legend-total"><span>Total spaces</span><strong id="legend-total">0</strong></div></div>
+              </div>
+            </article>
+            <article class="panel revenue-panel">
+              <div class="panel-heading"><div><h3>Parking revenue</h3><p>Collected from completed sessions</p></div><span class="metric-icon violet">Rs</span></div>
+              <div class="revenue-value" id="metric-revenue">Rs. 0</div>
+              <div class="revenue-foot"><span class="revenue-line"></span><span>Lifetime recorded revenue</span></div>
+            </article>
+            <article class="panel activity-panel">
+              <div class="panel-heading"><div><h3>Recent activity</h3><p>Latest completed parking sessions</p></div><button class="text-button" data-go="history">View history →</button></div>
+              <div id="recent-activity" class="activity-list"></div>
+            </article>
+            <article class="panel quick-panel">
+              <div class="panel-heading"><div><h3>Quick actions</h3><p>Common parking operations</p></div></div>
+              <button class="quick-action" data-action="new-vehicle"><span class="quick-icon green">＋</span><span><strong>Park a vehicle</strong><small>Assign a slot or add to queue</small></span><b>→</b></button>
+              <button class="quick-action" data-go="parking"><span class="quick-icon blue">▦</span><span><strong>View parking slots</strong><small>Check available spaces</small></span><b>→</b></button>
+              <button class="quick-action" data-go="history"><span class="quick-icon amber">◷</span><span><strong>Parking history</strong><small>Review exits and fees</small></span><b>→</b></button>
+            </article>
+          </div>
+        </section>
+
+        <section class="page" id="page-parking">
+          <div class="section-intro"><div><h2>Parking slots</h2><p>At-a-glance view of every space in your lot.</p></div><div class="slot-legend"><span><i class="legend-dot available-dot"></i>Available</span><span><i class="legend-dot occupied-dot"></i>Occupied</span></div></div>
+          <div class="slot-summary" id="slot-summary"></div>
+          <div class="slot-grid" id="slot-grid"></div>
+        </section>
+
+        <section class="page" id="page-vehicles">
+          <div class="section-intro"><div><h2>Vehicle management</h2><p>Register arrivals, find parked vehicles, and process exits.</p></div></div>
+          <div class="panel form-panel" id="vehicle-form-panel">
+            <div class="panel-heading"><div><h3>Register vehicle</h3><p>New vehicles are parked automatically or join the FCFS queue.</p></div></div>
+            <form id="vehicle-form" class="vehicle-form">
+              <label>Registration number<input name="registration" maxlength="24" placeholder="e.g. ABC-1234" required autocomplete="off"></label>
+              <label>Owner name<input name="owner" maxlength="80" placeholder="Vehicle owner" required autocomplete="name"></label>
+              <label>Vehicle type<select name="type"><option>Car</option><option>Motorcycle</option></select></label>
+              <button class="button button-primary form-submit" type="submit">Register vehicle <span>→</span></button>
+            </form>
+          </div>
+          <div class="exact-search-panel">
+            <form id="lookup-form">
+              <label for="exact-registration">Search exact registration</label>
+              <input id="exact-registration" maxlength="24" placeholder="Enter registration number..." autocomplete="off" required>
+              <button class="button button-secondary" type="submit">Search vehicle</button>
+            </form>
+            <div class="search-result" id="search-result" hidden></div>
+          </div>
+          <div class="panel table-panel">
+            <div class="panel-heading"><div><h3>Parked vehicles</h3><p id="vehicle-count-label">Vehicles currently in the lot</p></div><div class="table-tools"><label class="search-box"><span>⌕</span><input id="vehicle-search" placeholder="Find registration..." autocomplete="off"></label><select id="sort-select" aria-label="Sort vehicles"><option value="">Sort vehicles</option><option value="registration">Registration</option><option value="entryTime">Entry time</option><option value="slot">Parking slot</option></select></div></div>
+            <div class="table-scroll"><table><thead><tr><th>VEHICLE</th><th>OWNER</th><th>TYPE</th><th>SLOT</th><th>ENTRY TIME</th><th></th></tr></thead><tbody id="vehicles-body"></tbody></table><div class="empty-state" id="vehicles-empty" hidden>No parked vehicles match your search.</div></div>
+          </div>
+        </section>
+
+        <section class="page" id="page-queue">
+          <div class="section-intro"><div><h2>Waiting queue</h2><p>First come, first served. The first vehicle is assigned when a slot opens.</p></div><span class="subtle-tag">FCFS ORDER</span></div>
+          <div class="panel table-panel"><div class="panel-heading"><div><h3>Vehicles waiting</h3><p id="queue-count-label">Queue position and vehicle details</p></div></div><div class="table-scroll"><table><thead><tr><th>POSITION</th><th>REGISTRATION</th><th>OWNER</th><th>TYPE</th></tr></thead><tbody id="queue-body"></tbody></table><div class="empty-state" id="queue-empty" hidden>The queue is clear. New arrivals can park immediately.</div></div></div>
+        </section>
+
+        <section class="page" id="page-history">
+          <div class="section-intro"><div><h2>Parking history</h2><p>Completed visits, parking duration, and calculated fees.</p></div><div class="history-revenue"><span>Total revenue</span><strong id="history-revenue">Rs. 0</strong></div></div>
+          <div class="panel table-panel"><div class="panel-heading"><div><h3>Completed sessions</h3><p>Most recent exit first</p></div><label class="search-box"><span>⌕</span><input id="history-search" placeholder="Filter history..." autocomplete="off"></label></div><div class="table-scroll"><table><thead><tr><th>REGISTRATION</th><th>OWNER</th><th>TYPE</th><th>SLOT</th><th>ENTRY</th><th>EXIT</th><th>FEE</th></tr></thead><tbody id="history-body"></tbody></table><div class="empty-state" id="history-empty" hidden>No completed sessions yet.</div></div></div>
+        </section>
+
+        <section class="page" id="page-settings">
+          <div class="section-intro"><div><h2>Parking settings</h2><p>Set your lot capacity and hourly fee rates.</p></div></div>
+          <div class="panel settings-panel"><div class="panel-heading"><div><h3>Capacity & billing</h3><p>Changes are saved to the local SQLite database.</p></div></div><form id="settings-form" class="settings-form"><label>Parking capacity<span>Number of available slot numbers (1–20)</span><input name="capacity" type="number" min="1" max="20" required></label><label>First hour rate (Rs.)<span>Fee charged for the first started hour</span><input name="firstRate" type="number" min="0" required></label><label>Each additional hour (Rs.)<span>Fee per additional started hour</span><input name="additionalRate" type="number" min="0" required></label><div class="settings-actions"><span>Existing active parking records are preserved.</span><button class="button button-primary" type="submit">Save settings</button></div></form></div>
+          <div class="notice-card"><span>ⓘ</span><p><strong>Local data storage</strong><br>Your parking records are stored in SQLite on this computer and remain available after restarting the application.</p></div>
+        </section>
+
+        <footer class="footer"><span>Parkwise Smart Parking</span><span>Local application · Data stays on this device</span></footer>
+      </main>
+    </div>
+  </body>
+</html>

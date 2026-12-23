@@ -73,7 +73,7 @@ From `E:\DSA PROJECT`:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Tests
 ```
 
-The script configures CMake, compiles the desktop executable and both test executables, then runs CTest. A successful build ends with `Built target smart_parking`. Runtime test results are environment dependent; consult [TEST_CASES.md](TEST_CASES.md).
+The script configures CMake and compiles the localhost application and both test executables. With `-Tests`, it also runs CTest. A successful build ends with `Built target smart_parking`. Runtime test results are environment dependent; consult [TEST_CASES.md](TEST_CASES.md).
 
 ## 7. Run
 
@@ -81,7 +81,7 @@ The script configures CMake, compiles the desktop executable and both test execu
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1
 ```
 
-The database is created under Qt's Windows `AppDataLocation` for this application, not in the source folder.
+The application opens `http://127.0.0.1:8080` in your browser. Keep its process open while using the page. To use the optional native Qt window, add `-Desktop` to the run script command. The database is created under Qt's Windows `AppDataLocation` for this application, not in the source folder.
 
 ## 8. VS Code
 
@@ -97,5 +97,5 @@ The database is created under Qt's Windows `AppDataLocation` for this applicatio
 - **QSQLITE driver unavailable:** verify `plugins\sqldrivers\qsqlite.dll` exists and the Qt plugin path is available.
 - **Missing Qt DLL on launch:** use `scripts\run.ps1` or deploy with `windeployqt`.
 - **PowerShell says script execution is disabled:** run the provided `powershell.exe -ExecutionPolicy Bypass -File ...` command.
-- **Device Guard blocks test executables:** the build may still compile/link, but runtime checks require an authorized environment where local test binaries are allowed.
+- **Windows Application Control blocks the app:** the build may still compile/link, but the localhost server cannot start until an administrator-approved policy permits the executable. Do not disable system security controls.
 - **Qt download timeout:** retry the aqtinstall command; `--timeout 90` provides a longer connection timeout.

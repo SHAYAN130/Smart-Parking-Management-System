@@ -78,4 +78,4 @@ It checks historical completed sessions from the last 30 days against the select
 
 ## 20. What are the current limitations?
 
-The application targets one local user, at most 20 spaces, and local SQLite. The Windows host's Device Guard policy prevented runtime validation of the generated binaries, so final test execution must be repeated on an authorized machine.
+The application targets one local user, at most 20 spaces, and local SQLite. Windows Application Control blocked runtime validation of the generated binary here, so final browser and test execution must be repeated in an administrator-approved environment.

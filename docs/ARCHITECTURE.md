@@ -5,7 +5,9 @@
 ```mermaid
 flowchart LR
     Operator[Parking attendant]
-    UI[GUI Layer<br/>Qt MainWindow]
+    Browser[Browser UI<br/>127.0.0.1]
+    Web[Loopback HTTP server<br/>LocalWebServer]
+    UI[Optional desktop UI<br/>Qt MainWindow]
     Service[Application / DSA Layer<br/>ParkingSystem]
     Hash[RegistrationHashTable]
     Graph[ParkingGraph]
@@ -13,16 +15,20 @@ flowchart LR
     SQLite[(SQLite database)]
     Report[Reporting<br/>dashboard and reports]
 
+    Operator --> Browser
+    Browser <--> Web
     Operator --> UI
+    Web --> Service
     UI --> Service
     Service --> Hash
     Service --> Graph
     UI --> Report
-    Service <--> DB
+    Web <--> DB
+    UI <--> DB
     DB <--> SQLite
 ```
 
-`MainWindow` reads the DSA model and sends user actions to `ParkingSystem`. `ParkingDatabase` serializes/restores a full snapshot transactionally. This is appropriate for the fixed small facility size, but it is not intended for concurrent multi-user operation.
+The default browser client talks over HTTP to `LocalWebServer`, which binds only to `127.0.0.1`. The optional `MainWindow` uses the same `ParkingSystem` and `ParkingDatabase`. `ParkingDatabase` serializes/restores a full snapshot transactionally. This is appropriate for the fixed small facility size, but it is not intended for concurrent multi-user operation.
 
 ## Use Cases
 
@@ -61,6 +67,12 @@ classDiagram
       +parkFromForm()
       +exitSelectedVehicle()
       +refreshAll()
+    }
+    class LocalWebServer {
+      +start(port)
+      -processRequest()
+      -stateJson()
+      -saveSnapshot()
     }
     class ParkingSystem {
       -ParkingSlot slotData[20]
@@ -103,6 +115,8 @@ classDiagram
     MainWindow --> ParkingSystem
     MainWindow --> ParkingGraph
     MainWindow --> ParkingDatabase
+    LocalWebServer --> ParkingSystem
+    LocalWebServer --> ParkingDatabase
     ParkingSystem --> RegistrationHashTable
     ParkingDatabase --> SQLite
 ```

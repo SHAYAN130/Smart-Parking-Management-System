@@ -2,12 +2,24 @@
 
 ## Current Build Status
 
-- CMake configured the project and compiled/linked the GUI, DSA test executable, and SQLite test executable.
-- The current test run was **blocked**, not passed: CTest could not start the generated executables because the host Windows Device Guard policy denied them (`Process not started` / `BAD_COMMAND`).
-- No current GUI button or clean-machine test was run.
+- CMake configured the project and compiled/linked the native GUI, localhost web server, DSA test executable, and SQLite test executable.
+- `node --check web/app.js` passed.
+- Starting the new application was **blocked**, not passed: Windows reported `An Application Control policy has blocked this file`. The HTTP API probe consequently could not connect.
+- Browser rendering, API actions, CTest, and clean-machine tests have not run.
 - A prior, pre-Qt CLI baseline ran 21 checks successfully. That result predates the current DSA additions and does not count as validation of this Qt/SQLite version.
 
-Do not treat a successful compile as a successful runtime test.
+Do not treat a successful compile or JavaScript syntax check as successful runtime validation.
+
+## Localhost Web Interface Checks
+
+| ID | Check | Expected result | Actual result in this environment | Status |
+|---|---|---|---|---|
+| WEB-01 | Start application | Browser opens `http://127.0.0.1:8080` | Application Control blocked the executable before server startup | Blocked |
+| WEB-02 | Read dashboard state | Local API returns SQLite-backed parking state | Server did not start | Blocked |
+| WEB-03 | Register vehicle | Vehicle is parked or queued and saved | Server did not start | Blocked |
+| WEB-04 | Exit and FCFS promotion | Fee is recorded and first waiting vehicle receives the slot | Server did not start | Blocked |
+| WEB-05 | Restart persistence | Local SQLite records reload in browser | Server did not start | Blocked |
+| WEB-06 | Cross-origin request rejection | Non-local Host/Origin is rejected | Server did not start | Blocked |
 
 ## DSA Test Suite (`tests/test_parking.cpp`)
 

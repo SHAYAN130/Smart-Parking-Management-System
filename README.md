@@ -1,14 +1,14 @@
 # Smart Parking Management System
 
-A Windows 11 desktop application for intelligent parking allocation, built with C++17, Qt 6 Widgets/Charts, SQLite, and manually implemented DSA structures.
+A local browser application for intelligent parking allocation, built with C++17, Qt 6 Network, SQLite, and manually implemented DSA structures. It listens only on `127.0.0.1`; no parking data is sent to an external service. The original Qt desktop window remains available.
 
 ## Features
 
-- Dashboard with occupancy, revenue, activity, and nearest available zone
-- Color-coded parking-slot grid with registration/slot filtering
-- Vehicle entry, exit receipts, update, hash-based lookup, and Merge Sort
+- Browser dashboard with occupancy, revenue, and recent activity
+- Color-coded parking-slot grid
+- Vehicle entry, exit fee receipt, exact-registration search, and Merge Sort
 - Linked FCFS waiting queue with automatic next-vehicle allocation
-- Parking history search, daily/monthly reports, and configurable fee rates
+- Parking history search, dashboard statistics, and configurable fee rates
 - SQLite persistence with schema constraints and transactional snapshots
 - Manual array, singly linked list, linked queue, linked stack, chained hash table, and graph
 
@@ -16,7 +16,7 @@ A Windows 11 desktop application for intelligent parking allocation, built with 
 
 - Windows 11, Visual Studio Code, and the Microsoft C/C++ extension
 - CMake 3.21 or later
-- Qt 6 desktop MinGW kit with Widgets, Sql, and Charts
+- Qt 6 MinGW kit with Widgets, Sql, Charts, and Network
 - The MinGW compiler that matches the selected Qt kit
 - Git
 
@@ -49,10 +49,16 @@ Build without running tests:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 ```
 
-The build output is `build\qt\smart_parking.exe`. Run it from PowerShell with the Qt runtime in PATH:
+The build output is `build\qt\smart_parking.exe`. Start the browser interface from PowerShell:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1
+```
+
+The application starts a local server and opens `http://127.0.0.1:8080`. Keep the app running while using the page. To use the original native Qt window instead:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1 -Desktop
 ```
 
 VS Code provides matching build, test, run, and release tasks in **Terminal → Run Task**.
@@ -61,7 +67,7 @@ VS Code provides matching build, test, run, and release tasks in **Terminal → 
 
 `parking_tests` covers allocation, linked structures, duplicate checks, linear/hash search, Merge Sort, fees, capacity and graph traversal. `database_tests` covers SQLite schema setup, snapshot save, restore, queue/history state and persisted rates.
 
-Test execution status for this environment is recorded in [TEST_CASES.md](docs/TEST_CASES.md). Windows Device Guard may prevent running locally compiled test executables even though CMake can compile and link them.
+Test execution status for this environment is recorded in [TEST_CASES.md](docs/TEST_CASES.md). Windows Application Control currently blocks the locally built application executable on this computer, so the localhost UI has not yet been runtime-verified here.
 
 ## Data Location
 
@@ -75,12 +81,14 @@ include/
   DSA/ParkingGraph.h
   DSA/RegistrationHashTable.h
   GUI/MainWindow.h
+  Web/LocalWebServer.h
   ParkingSystem.h
 src/
   Database/ParkingDatabase.cpp
   DSA/ParkingGraph.cpp
   DSA/RegistrationHashTable.cpp
   GUI/MainWindow.cpp
+  Web/LocalWebServer.cpp
   ParkingSystem.cpp
   main.cpp
 tests/
@@ -89,6 +97,8 @@ tests/
 docs/
 scripts/
 CMakeLists.txt
+web/
+resources/web.qrc
 ```
 
 ## DSA Complexity

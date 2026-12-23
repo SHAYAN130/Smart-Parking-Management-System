@@ -18,12 +18,12 @@ C++17 • Qt 6 • SQLite • Manual DSA
 - Allocate or queue vehicles automatically.
 - Keep FCFS processing when spaces are freed.
 - Implement visible custom DSA structures.
-- Provide a professional desktop interface.
+- Provide a browser dashboard on localhost and an optional desktop interface.
 - Persist application state using SQLite.
 
 ## Slide 4 — Technology and Architecture
 
-- Qt 6 Widgets and Qt Charts for the desktop UI
+- Qt 6 Network for the loopback HTTP server; Qt Widgets/Charts for the optional desktop UI
 - `ParkingSystem` as application logic and DSA model
 - `ParkingDatabase` as transactional SQLite persistence
 - `ParkingGraph` for nearest-zone BFS
@@ -53,7 +53,8 @@ SQLite tables: vehicles, parking slots, active parking records, waiting queue, p
 
 ## Slide 9 — User Interface
 
-Dashboard • Parking Slots • Vehicles • Waiting Queue • Parking History • Reports • Settings
+Browser: Dashboard • Parking Slots • Vehicles • Waiting Queue • Parking History • Settings<br>
+Optional Qt desktop: includes Reports and zone/availability views
 
 ## Slide 10 — Intelligent Features
 
@@ -71,7 +72,7 @@ Dashboard • Parking Slots • Vehicles • Waiting Queue • Parking History �
 
 ## Slide 12 — Validation Status
 
-CMake configured and compiled/linked the GUI and test targets. Windows Device Guard blocked starting locally built executables, so runtime tests and GUI demonstration remain pending. Do not claim runtime tests passed until run on an authorized Windows machine.
+CMake configured and compiled/linked the localhost app and test targets. Windows Application Control blocked starting the generated executable, so browser/API runtime checks remain pending. Do not claim runtime tests passed until run on an authorized Windows machine.
 
 ## Slide 13 — Limitations and Future Work
 

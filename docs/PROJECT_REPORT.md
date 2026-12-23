@@ -2,11 +2,11 @@
 
 ## Abstract
 
-The Smart Parking Management System is a Windows desktop application built with C++17, Qt 6, and SQLite. It assigns parking slots, manages an FCFS waiting queue, records exits and charges, visualizes occupancy, and preserves data between launches. The application uses explicit manual implementations of an array, singly linked list, linked queue, linked stack, chained hash table, graph traversal, and linked-list Merge Sort. SQLite supplies durable storage while the in-memory DSA structures remain visible and active in the program logic.
+The Smart Parking Management System is a Windows application built with C++17, Qt 6, and SQLite. Its default interface is a browser dashboard served only on `127.0.0.1`; an optional Qt desktop window is also retained. It assigns parking slots, manages an FCFS waiting queue, records exits and charges, visualizes occupancy, and preserves data between launches. The application uses explicit manual implementations of an array, singly linked list, linked queue, linked stack, chained hash table, graph traversal, and linked-list Merge Sort. SQLite supplies durable storage while the in-memory DSA structures remain visible and active in the program logic.
 
 ## 1. Introduction
 
-Drivers and attendants need a reliable way to discover available spaces and retain parking transactions. A manual paper process can assign the same space twice, loses queue order, and makes history and fee calculation error-prone. This project provides a small, single-facility parking manager with a desktop UI and local storage.
+Drivers and attendants need a reliable way to discover available spaces and retain parking transactions. A manual paper process can assign the same space twice, loses queue order, and makes history and fee calculation error-prone. This project provides a small, single-facility parking manager with a local browser UI, optional desktop UI, and local storage.
 
 ## 2. Problem Statement
 
@@ -15,7 +15,7 @@ Design a program that assigns a slot when available, queues excess arrivals, pro
 ## 3. Objectives
 
 - Implement the required DSA structures manually in C++.
-- Provide a usable Qt desktop interface for daily parking operations.
+- Provide a browser dashboard on loopback and retain the Qt desktop interface.
 - Store normalized vehicle, slot, active record, queue, history, and settings data in SQLite.
 - Keep the database and in-memory structures consistent after each operation.
 - Offer basic reporting, a zone graph lookup, and a history-based availability estimate.
@@ -23,7 +23,7 @@ Design a program that assigns a slot when available, queues excess arrivals, pro
 
 ## 4. Scope
 
-The application targets one local parking facility with a configurable capacity from 1 to 20 spaces. It is an offline, single-process desktop application. Rates, occupancy, historical records, and queue contents are local to the Windows user profile.
+The application targets one local parking facility with a configurable capacity from 1 to 20 spaces. It is a single-process local application; its HTTP server binds only to the loopback interface and requires no external network access. Rates, occupancy, historical records, and queue contents are local to the Windows user profile.
 
 ## 5. Requirements
 
@@ -47,14 +47,14 @@ The application targets one local parking facility with a configurable capacity 
 - Error messages are shown for database, validation, and capacity failures.
 - Database snapshot changes are committed transactionally.
 - The executable is built with Qt's matching MinGW kit.
-- The application has no network requirement and does not transmit parking data.
+- The application has no external network requirement and does not transmit parking data off-device.
 
 ## 6. Software and Hardware Requirements
 
 - Windows 11 x64
 - Visual Studio Code and Microsoft C/C++ extension
 - CMake 3.21+
-- Qt 6 desktop MinGW build with Widgets, Sql, and Charts
+- Qt 6 MinGW build with Widgets, Sql, Charts, and Network
 - Matching MinGW compiler and runtime; this workspace used GCC 13.1.0 from the Qt kit
 - SQLite driver plugin `qsqlite`
 - Git
@@ -62,7 +62,7 @@ The application targets one local parking facility with a configurable capacity 
 
 ## 7. Architecture
 
-The GUI sends user operations to `ParkingSystem`, which owns the DSA model. `ParkingDatabase` saves a transactional snapshot and restores that model on startup. The database is the durable source; the custom structures are the in-memory operational model. `ParkingGraph` provides nearest-zone traversal, and reporting reads history nodes.
+The browser UI sends requests to a loopback-only `LocalWebServer`, which calls `ParkingSystem` and `ParkingDatabase`. The optional Qt desktop GUI uses the same model. The database is the durable source; the custom structures are the in-memory operational model. `ParkingGraph` provides nearest-zone traversal, and reporting reads history nodes.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the architecture, use-case, class, activity, flow, and relational diagrams.
 
@@ -144,11 +144,11 @@ For each completed session in the last 30 calendar days, the estimator checks wh
 
 ## 12. User Interface
 
-The UI includes Dashboard, Parking Slots, Vehicles, Waiting Queue, Parking History, Reports, and Settings pages. It uses Qt Widgets and Qt Charts for controls, slot cards, tables, occupancy visualization, and daily/monthly reports. No screenshot is included because Windows execution policy prevented this workspace from launching the locally built program.
+The default browser UI includes Dashboard, Parking Slots, Vehicles, Waiting Queue, Parking History, and Settings pages. An optional Qt desktop interface retains Reports and zone/availability views. The browser assets are embedded in the executable; the HTTP API serves them and the SQLite-backed DSA model on `127.0.0.1:8080`. No screenshot is included because Windows Application Control blocked launching the locally built program, so browser rendering has not been verified.
 
 ## 13. Testing and Results
 
-CMake configured and compiled/linked the GUI, DSA test executable, and SQLite integration test executable. The environment's Windows Device Guard policy refused to start newly built executables, so the current Qt/SQLite test cases and GUI flows could not be executed here. The detailed distinction between compiled, previously run baseline, and currently blocked tests is in [TEST_CASES.md](TEST_CASES.md). Do not treat compilation as a passed runtime test.
+CMake configured and compiled/linked the localhost application, DSA test executable, and SQLite integration test executable. Windows Application Control blocked the new executable, so the current Qt/SQLite test cases, HTTP API, and browser flows could not be executed here. The detailed distinction between compiled, syntax-checked, and currently blocked tests is in [TEST_CASES.md](TEST_CASES.md). Do not treat compilation as a passed runtime test.
 
 ## 14. Limitations
 
@@ -168,7 +168,7 @@ CMake configured and compiled/linked the GUI, DSA test executable, and SQLite in
 
 ## 16. Conclusion
 
-The application combines a practical parking workflow with manually implemented DSA structures, Qt widgets, a local SQLite database, reports, and Windows build/deployment scripts. Its build completed in this environment, while runtime validation remains pending because of a machine policy that blocked test and app executables.
+The application combines a practical parking workflow with manually implemented DSA structures, a loopback browser UI, an optional Qt desktop window, a local SQLite database, reports, and Windows build/deployment scripts. Its build completed in this environment, while runtime validation remains pending because of a machine policy that blocked the application executable.
 
 ## References
 
