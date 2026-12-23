@@ -1,87 +1,85 @@
-# Smart Parking Management System
+# Presentation: Smart Parking Management System
 
-## Slide 1 - Title
+## Slide 1 — Title
 
-Smart Parking Management System
+Smart Parking Management System<br>
+Intelligent Parking Allocation and Management Software<br>
+C++17 • Qt 6 • SQLite • Manual DSA
 
-University DSA Project
+## Slide 2 — Problem
 
-C++17 / Visual Studio Code / Windows 11
+- Slot availability changes continuously.
+- Duplicate registrations and inconsistent allocations cause errors.
+- Full facilities need an orderly waiting process.
+- Charges and historical transactions should be retained.
 
-## Slide 2 - Problem
+## Slide 3 — Objectives
 
-- Parking slots are limited.
-- Manual allocation causes conflicts.
-- Overflow vehicles need FIFO handling.
-- Records must survive restart.
+- Allocate or queue vehicles automatically.
+- Keep FCFS processing when spaces are freed.
+- Implement visible custom DSA structures.
+- Provide a professional desktop interface.
+- Persist application state using SQLite.
 
-## Slide 3 - Objectives
+## Slide 4 — Technology and Architecture
 
-- Automatic allocation
-- Duplicate prevention
-- Search and sorting
-- Waiting queue
-- History and statistics
-- Persistence
+- Qt 6 Widgets and Qt Charts for the desktop UI
+- `ParkingSystem` as application logic and DSA model
+- `ParkingDatabase` as transactional SQLite persistence
+- `ParkingGraph` for nearest-zone BFS
 
-## Slide 4 - DSA Structures
+## Slide 5 — Data Structures
 
-- Array: parking slots
-- Singly linked list: parked vehicles
-- Linked queue: waiting vehicles
-- Linked stack: exit history
-- Linear search
-- Selection sorting
+- Array: fixed-capacity parking spaces
+- Singly linked list: currently parked vehicles
+- Linked queue: waiting vehicles (FCFS)
+- Linked stack: newest-first parking history
+- Chained hash table: registration index
+- Adjacency matrix graph: six parking zones
 
-## Slide 5 - Architecture
+## Slide 6 — Vehicle Arrival and Exit
 
-- `main.cpp`: console menu
-- `ParkingSystem.h`: public API and nodes
-- `ParkingSystem.cpp`: implementation
-- `data/parking_records.txt`: persistence
+Arrival validates and checks for duplicates, scans the slot array, then parks or enqueues. Exit finds the vehicle, bills it, pushes history, frees the slot, and promotes the waiting queue head.
 
-## Slide 6 - Parking Algorithm
+## Slide 7 — Sorting and Search
 
-1. Validate input.
-2. Check duplicates.
-3. Scan for free slot.
-4. Park or queue.
-5. Save.
+- Linear search: O(N)
+- Chained hash lookup: average O(1), worst O(N)
+- Linked-list Merge Sort by registration, time, or slot: O(N log N)
 
-## Slide 7 - Exit Algorithm
+## Slide 8 — Database
 
-1. Linear search.
-2. Calculate fee.
-3. Push history.
-4. Remove parked node.
-5. Free slot.
-6. Process queue.
+SQLite tables: vehicles, parking slots, active parking records, waiting queue, parking history, settings. A partial unique index prevents more than one active record per registration.
 
-## Slide 8 - Complexity
+## Slide 9 — User Interface
 
-- Search: O(N)
-- Exit: O(N)
+Dashboard • Parking Slots • Vehicles • Waiting Queue • Parking History • Reports • Settings
+
+## Slide 10 — Intelligent Features
+
+- Nearest available zone via graph BFS
+- Hourly availability estimate from recent completed sessions
+- Daily and monthly revenue summaries
+- Configurable capacity and fee rates
+
+## Slide 11 — Complexity
+
+- Slot allocation: O(S)
 - Queue operations: O(1)
-- Sorting: O(N^2)
-- Save/load: O(N+W+H)
+- Merge Sort: O(N log N)
+- Graph BFS using adjacency matrix: O(V²)
 
-## Slide 9 - Testing
+## Slide 12 — Validation Status
 
-21 automated checks passed.
+CMake configured and compiled/linked the GUI and test targets. Windows Device Guard blocked starting locally built executables, so runtime tests and GUI demonstration remain pending. Do not claim runtime tests passed until run on an authorized Windows machine.
 
-Coverage includes full parking, queue processing, duplicate registration, invalid input, search, sorting, fee, history, and persistence.
+## Slide 13 — Limitations and Future Work
 
-## Slide 10 - Demonstration
+- Local, single-process use
+- Maximum 20 slots
+- Heuristic forecast rather than a trained model
+- Future: reservations, multi-user database, payment, plate recognition, installer
 
-1. Start application.
-2. Park two vehicles.
-3. Add a waiting vehicle.
-4. Exit a vehicle.
-5. Show automatic reassignment.
-6. Restart and verify persistence.
+## Slide 14 — Conclusion
 
-## Slide 11 - Limitations and Future Work
-
-- Console interface
-- Local text storage
-- Future: database, web UI, reservations, camera recognition, payments
+The project combines a real parking workflow, manual DSA implementations, Qt desktop screens, SQLite persistence, and a documented Windows build process.

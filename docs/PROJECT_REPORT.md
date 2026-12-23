@@ -2,154 +2,178 @@
 
 ## Abstract
 
-The Smart Parking Management System is a C++ console application that manages vehicle entry, exit, slot allocation, waiting vehicles, parking history, fees, and persisted records. It demonstrates manual DSA structures: an array for slots, a singly linked list for parked vehicles, a linked queue for waiting vehicles, a linked stack for history, linear search, selection sorting, and a linked-list allocation algorithm.
+The Smart Parking Management System is a Windows desktop application built with C++17, Qt 6, and SQLite. It assigns parking slots, manages an FCFS waiting queue, records exits and charges, visualizes occupancy, and preserves data between launches. The application uses explicit manual implementations of an array, singly linked list, linked queue, linked stack, chained hash table, graph traversal, and linked-list Merge Sort. SQLite supplies durable storage while the in-memory DSA structures remain visible and active in the program logic.
 
 ## 1. Introduction
 
-Manual parking management becomes unreliable when records grow and slots become unavailable. This project provides a structured application for small parking facilities. It runs on Windows and stores records in a text file.
+Drivers and attendants need a reliable way to discover available spaces and retain parking transactions. A manual paper process can assign the same space twice, loses queue order, and makes history and fee calculation error-prone. This project provides a small, single-facility parking manager with a desktop UI and local storage.
 
 ## 2. Problem Statement
 
-The system must assign slots, reject duplicate registrations, hold overflow vehicles in FIFO order, remove exited vehicles, process waiting vehicles, calculate fees, and retain data after restart.
+Design a program that assigns a slot when available, queues excess arrivals, processes the first waiting vehicle at exit, detects duplicate active registrations, bills by configurable hourly rates, and restores active state and history from a local database.
 
 ## 3. Objectives
 
-- Implement and demonstrate manual DSA structures
-- Apply automatic slot allocation
-- Maintain waiting and history records
-- Provide persistent and validated operations
-- Build a documented and testable console project
+- Implement the required DSA structures manually in C++.
+- Provide a usable Qt desktop interface for daily parking operations.
+- Store normalized vehicle, slot, active record, queue, history, and settings data in SQLite.
+- Keep the database and in-memory structures consistent after each operation.
+- Offer basic reporting, a zone graph lookup, and a history-based availability estimate.
+- Provide build, test, and release scripts suitable for Windows.
 
 ## 4. Scope
 
-The project covers one fixed parking facility with a maximum of 20 configured slots and a default configuration of 10 slots. It supports console use and local text-file storage.
+The application targets one local parking facility with a configurable capacity from 1 to 20 spaces. It is an offline, single-process desktop application. Rates, occupancy, historical records, and queue contents are local to the Windows user profile.
 
-## 5. Functional Requirements
+## 5. Requirements
 
-1. Park a vehicle.
-2. Assign the lowest available slot number.
-3. Place overflow vehicles in a FIFO waiting queue.
-4. Remove a parked vehicle.
-5. Assign the first waiting vehicle to the newly freed slot.
-6. Search by registration.
-7. Display parked vehicles and slot status.
-8. Display waiting vehicles and history.
-9. Sort parked records.
-10. Calculate fees.
-11. Save and load records.
+### Functional
 
-## 6. Non-Functional Requirements
+1. Park cars and motorcycles and assign the lowest free slot.
+2. Reject a duplicate registration already parked or waiting.
+3. Add a vehicle to a FIFO queue when the facility is full.
+4. Exit a vehicle, calculate its charge, and transfer the first waiting vehicle.
+5. Search an active vehicle with both linear and hash search.
+6. Update owner/category details for an active vehicle.
+7. Display/filter slot, vehicle, queue, and history views.
+8. Sort active vehicles by registration, time, or slot.
+9. Display occupancy, recent activity, daily/monthly reports, and total revenue.
+10. Configure facility capacity and fee rates.
+11. Estimate availability for an hour from recent completed sessions.
+12. Persist state in SQLite and restore it at next startup.
 
-- Usable console interface
-- Input validation
-- Persistent local data
-- Modular C++ source
-- Linear or linked manual processing
-- Clear source documentation
+### Non-Functional
 
-## 7. System Architecture
+- Error messages are shown for database, validation, and capacity failures.
+- Database snapshot changes are committed transactionally.
+- The executable is built with Qt's matching MinGW kit.
+- The application has no network requirement and does not transmit parking data.
 
-`main.cpp` provides the console controller. `ParkingSystem.h` declares the public API and node structures. `ParkingSystem.cpp` implements allocation, linked structures, persistence, sorting, searching, and statistics.
+## 6. Software and Hardware Requirements
 
-## 8. Data Structures
+- Windows 11 x64
+- Visual Studio Code and Microsoft C/C++ extension
+- CMake 3.21+
+- Qt 6 desktop MinGW build with Widgets, Sql, and Charts
+- Matching MinGW compiler and runtime; this workspace used GCC 13.1.0 from the Qt kit
+- SQLite driver plugin `qsqlite`
+- Git
+- Any Windows 11 PC capable of running Qt 6 desktop applications
 
-### Parking Slot Array
+## 7. Architecture
 
-The fixed `ParkingSlot slots[MAX_SLOTS]` array stores slot numbers and occupancy flags. Allocation scans the array for the first available slot.
+The GUI sends user operations to `ParkingSystem`, which owns the DSA model. `ParkingDatabase` saves a transactional snapshot and restores that model on startup. The database is the durable source; the custom structures are the in-memory operational model. `ParkingGraph` provides nearest-zone traversal, and reporting reads history nodes.
 
-### Singly Linked Parked List
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the architecture, use-case, class, activity, flow, and relational diagrams.
 
-`ParkedNode` contains a `VehicleRecord` and `next`. Insertions add to the head.
+## 8. Data Structures and Algorithms
 
-### Linked Waiting Queue
+### Array — Parking Slots
 
-`WaitingNode` nodes are added at `waitingTail` and removed from `waitingHead`, providing FIFO behavior.
+`ParkingSlot slotData[MAX_SLOTS]` stores slot number and occupancy. Allocation scans for the first unoccupied slot.
 
-### Linked History Stack
+### Singly Linked List — Parked Vehicles
 
-`HistoryNode` is pushed at `historyHead`, so the newest exit is displayed first.
+`ParkedNode` stores one active `VehicleRecord` and its next pointer. New parked nodes are inserted at the head. Exiting unlinks the matching node.
 
-## 9. Algorithm Summary
+### Linked Queue — Waiting Vehicles
 
-### Park
+`WaitingNode` nodes are appended through a tail pointer and removed from the head, preserving FCFS ordering.
 
-1. Normalize and validate registration, owner, and type.
-2. Search parked and waiting records for duplicates.
-3. Find the first free array slot.
-4. Insert a new parked linked node or waiting queue node.
-5. Save records.
+### Linked Stack — Parking History
+
+`HistoryNode` records are pushed at the head on exit. The newest history item is displayed first.
+
+### Chained Hash Table — Registration Index
+
+`RegistrationHashTable` has 127 buckets and manually allocated collision chains. It indexes active `ParkedNode` addresses for average O(1) lookup. The index is updated during insert, exit, and database restore. Sorting links existing nodes, so indexed node addresses remain valid.
+
+### Graph — Parking Zones
+
+`ParkingGraph` stores an undirected adjacency matrix of six zones. Breadth-first search finds the nearest zone containing an available slot. The dashboard also estimates availability for the current hour from completed sessions in the prior 30 days; it shows the number of sampled days and leaves the estimate unavailable when there are no samples.
+
+### Merge Sort
+
+The custom top-down Merge Sort relinks nodes by registration, entry time, or slot number. Vehicle nodes are not copied or reallocated, preserving hash references.
+
+## 9. Complexity
+
+| Operation | Time | Extra space |
+|---|---:|---:|
+| Find free slot | O(S) | O(1) |
+| Park (duplicate queue check + slot scan) | O(W + S) average hash | O(1) plus new node |
+| Linear vehicle search | O(N) | O(1) |
+| Hash lookup | Average O(1), worst O(N) | O(N) index |
+| Exit from active list | O(N) unlink, O(1) index lookup | O(1) plus history node |
+| Queue append/remove | O(1) | O(1) per node |
+| History push | O(1) | O(1) per node |
+| Merge Sort | O(N log N) | O(log N) recursion |
+| Zone BFS (adjacency matrix) | O(V^2) | O(V) |
+| SQLite snapshot save/restore | O(N + W + H + S) | O(1) application-side iteration |
+
+`S` is slot capacity; `N`, `W`, and `H` are parked, waiting, and history counts; `V` is the number of zones.
+
+## 10. Database Design
+
+SQLite tables are `vehicles`, `parking_slots`, `parking_records`, `waiting_queue`, `parking_history`, and `settings`. Primary keys prevent duplicate vehicle identities and queue positions. Foreign keys connect records to vehicles and active records to slots. A partial unique index allows at most one active parking record per registration. The application enables foreign keys for each connection.
+
+Each user mutation builds and commits a complete snapshot in one transaction. If a database write fails, the UI reports the error and restores the last committed snapshot into the DSA model. This approach is intentionally simple for a small, single-user facility; a multi-user deployment should use incremental CRUD transactions and concurrency control.
+
+## 11. Algorithms
+
+### Arrival
+
+1. Trim/normalize registration and validate fields.
+2. Check active hash index and waiting queue for duplicates.
+3. Scan the slot array for a free slot.
+4. Insert an active linked node and hash entry, or append a waiting node.
+5. Save the new snapshot.
 
 ### Exit
 
-1. Search for the registration in the parked linked list.
-2. Calculate duration and fee.
-3. Push an exit record onto the history stack.
-4. Remove the parked node and free the array slot.
-5. Dequeue the first waiting vehicle and assign the freed slot.
-6. Save records.
+1. Find the active node through the registration hash table.
+2. Round duration up to a whole hour and calculate configured charge.
+3. Push a history node.
+4. Remove the active node and clear its slot.
+5. Dequeue the oldest waiting record and park it in the free slot, if any.
+6. Commit the new snapshot.
 
-### Search
+### Availability Estimate
 
-Traverse the parked linked list and compare normalized registration strings.
+For each completed session in the last 30 calendar days, the estimator checks whether it overlaps the requested hour on each observed date. It computes the average occupied spaces for sampled dates and converts that value to an availability percentage. It is a small-project heuristic, not a guarantee or machine-learning forecast; currently active sessions are not included in historical samples.
 
-### Sort
+## 12. User Interface
 
-Selection sorting traverses the linked list and swaps complete `VehicleRecord` values.
+The UI includes Dashboard, Parking Slots, Vehicles, Waiting Queue, Parking History, Reports, and Settings pages. It uses Qt Widgets and Qt Charts for controls, slot cards, tables, occupancy visualization, and daily/monthly reports. No screenshot is included because Windows execution policy prevented this workspace from launching the locally built program.
 
-## 10. Complexity Analysis
+## 13. Testing and Results
 
-| Operation | Time | Space |
-|---|---:|---:|
-| Find available slot | O(S) | O(1) |
-| Park vehicle | O(N) duplicate scan + O(S) slot scan | O(1) |
-| Linear search | O(N) | O(1) |
-| Exit | O(N) | O(1) |
-| Queue enqueue | O(1) | O(1) |
-| Queue dequeue | O(1) | O(1) |
-| History push/display | O(1)/O(H) | O(1) |
-| Registration/time sort | O(N^2) | O(1) |
-| Save/load | O(N + W + H) | O(1) |
+CMake configured and compiled/linked the GUI, DSA test executable, and SQLite integration test executable. The environment's Windows Device Guard policy refused to start newly built executables, so the current Qt/SQLite test cases and GUI flows could not be executed here. The detailed distinction between compiled, previously run baseline, and currently blocked tests is in [TEST_CASES.md](TEST_CASES.md). Do not treat compilation as a passed runtime test.
 
-Here S is the configured slot count, N parked vehicles, W waiting vehicles, and H history records.
+## 14. Limitations
 
-## 11. Persistence Format
+- Facility capacity is at most 20 spaces.
+- One local Windows process is supported; no shared remote users.
+- Availability estimates use only completed local sessions and are heuristic.
+- No payment gateway, reservation calendar, camera, or emergency priority policy is included.
+- A release folder has not yet been smoke-tested on a clean Windows PC.
 
-The pipe-delimited file under `data/` uses:
+## 15. Future Enhancements
 
-- `P|registration|owner|type|slot|entryTime`
-- `W|registration|owner|type`
-- `H|registration|owner|type|slot|entryTime|exitTime|fee`
+- Incremental database service transactions and robust schema migrations
+- More parking zones and route weights based on actual walking distances
+- Better forecasting with arrival/departure history and confidence intervals
+- User roles, reservations, payment provider integration, and plate recognition
+- GUI automation tests and signed installer
 
-Pipe and backslash characters are escaped.
+## 16. Conclusion
 
-## 12. Test Results
-
-The focused test executable passed 21 checks with 0 failures, covering parking, capacity, waiting, exit, queue processing, duplicate handling, invalid input, search, sorting, fee calculation, history, and restart loading.
-
-## 13. Limitations
-
-- Console interface only
-- Local text-file storage
-- Fixed in-process slot capacity
-- Time uses the local system clock
-- No concurrent multi-user database access
-
-## 14. Future Enhancements
-
-- Graphical or web interface
-- Database storage
-- Online reservations
-- Number-plate recognition
-- Payment integration
-- Role-based administration
-
-## 15. Conclusion
-
-The project demonstrates a complete parking workflow and practical manual DSA implementation while keeping source modular and data persistent.
+The application combines a practical parking workflow with manually implemented DSA structures, Qt widgets, a local SQLite database, reports, and Windows build/deployment scripts. Its build completed in this environment, while runtime validation remains pending because of a machine policy that blocked test and app executables.
 
 ## References
 
-- ISO C++17 Standard
-- GCC/G++ MinGW-w64 documentation
+- ISO C++17 standard and GCC documentation
+- Qt 6 Widgets, Qt Charts, and Qt SQL documentation
+- SQLite documentation
+- CMake documentation
 - Microsoft Visual Studio Code C++ documentation
-- Git and GitHub documentation

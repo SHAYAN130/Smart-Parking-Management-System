@@ -1,27 +1,18 @@
 #include "ParkingSystem.h"
 
 #include <algorithm>
-#include <fstream>
 #include <iostream>
 #include <iomanip>
-#include <sstream>
-#include <functional>
 #include <cctype>
-#include <direct.h>
 
-namespace
-{
-    const long long FIRST_HOUR_FEE = 50;
-    const long long EXTRA_HOUR_FEE = 30;
-}
-
-ParkingSystem::ParkingSystem(int configuredSlotCount, const std::string &configuredDataFile)
+ParkingSystem::ParkingSystem(int configuredSlotCount)
     : slotCount(configuredSlotCount),
       parkedHead(nullptr),
       waitingHead(nullptr),
       waitingTail(nullptr),
       historyHead(nullptr),
-      dataFile(configuredDataFile)
+      hourlyFirstRate(50),
+      hourlyAdditionalRate(30)
 {
     if (slotCount < 1)
         slotCount = 1;
@@ -30,10 +21,9 @@ ParkingSystem::ParkingSystem(int configuredSlotCount, const std::string &configu
 
     for (int i = 0; i < slotCount; ++i)
     {
-        slots[i].slotNumber = i + 1;
-        slots[i].occupied = false;
+        slotData[i].slotNumber = i + 1;
+        slotData[i].occupied = false;
     }
-    loadFromFile();
 }
 
 ParkingSystem::~ParkingSystem()
@@ -85,56 +75,12 @@ std::string ParkingSystem::formatTime(std::time_t value)
     return std::string(buffer);
 }
 
-std::string ParkingSystem::escapeField(const std::string &text)
-{
-    std::string escaped;
-    for (std::size_t i = 0; i < text.size(); ++i)
-    {
-        if (text[i] == '|')
-            escaped += "\\p";
-        else if (text[i] == '\\')
-            escaped += "\\\\";
-        else
-            escaped += text[i];
-    }
-    return escaped;
-}
-
-std::string ParkingSystem::unescapeField(const std::string &text)
-{
-    std::string result;
-    for (std::size_t i = 0; i < text.size(); ++i)
-    {
-        if (text[i] == '\\' && i + 1 < text.size())
-        {
-            char next = text[i + 1];
-            if (next == 'p')
-            {
-                result += '|';
-                ++i;
-            }
-            else if (next == '\\')
-            {
-                result += '\\';
-                ++i;
-            }
-            else
-                result += text[i];
-        }
-        else
-        {
-            result += text[i];
-        }
-    }
-    return result;
-}
-
 int ParkingSystem::findAvailableSlot() const
 {
     for (int i = 0; i < slotCount; ++i)
     {
-        if (!slots[i].occupied)
-            return slots[i].slotNumber;
+        if (!slotData[i].occupied)
+            return slotData[i].slotNumber;
     }
     return -1;
 }
@@ -143,9 +89,9 @@ void ParkingSystem::occupySlot(int slotNumber)
 {
     for (int i = 0; i < slotCount; ++i)
     {
-        if (slots[i].slotNumber == slotNumber)
+        if (slotData[i].slotNumber == slotNumber)
         {
-            slots[i].occupied = true;
+            slotData[i].occupied = true;
             return;
         }
     }
@@ -155,9 +101,9 @@ void ParkingSystem::freeSlot(int slotNumber)
 {
     for (int i = 0; i < slotCount; ++i)
     {
-        if (slots[i].slotNumber == slotNumber)
+        if (slotData[i].slotNumber == slotNumber)
         {
-            slots[i].occupied = false;
+            slotData[i].occupied = false;
             return;
         }
     }
@@ -167,11 +113,8 @@ bool ParkingSystem::isDuplicateRegistration(const std::string &registration) con
 {
     std::string normalized = toUpper(registration);
 
-    for (ParkedNode *node = parkedHead; node != nullptr; node = node->next)
-    {
-        if (toUpper(node->vehicle.registration) == normalized)
-            return true;
-    }
+    if (registrationIndex.find(normalized) != nullptr)
+        return true;
     for (WaitingNode *node = waitingHead; node != nullptr; node = node->next)
     {
         if (toUpper(node->registration) == normalized)
@@ -197,7 +140,6 @@ bool ParkingSystem::parkVehicle(const std::string &registration,
     if (slotNumber == -1)
     {
         addWaitingVehicle(cleanRegistration, cleanOwner, cleanType);
-        saveToFile();
         return false;
     }
 
@@ -210,10 +152,30 @@ bool ParkingSystem::parkVehicle(const std::string &registration,
     newNode->vehicle.vehicleType = cleanType;
     newNode->vehicle.slotNumber = slotNumber;
     newNode->vehicle.entryTime = std::time(nullptr);
+    if (!registrationIndex.insert(cleanRegistration, newNode))
+    {
+        delete newNode;
+        return false;
+    }
     newNode->next = parkedHead;
     parkedHead = newNode;
     occupySlot(slotNumber);
-    saveToFile();
+    return true;
+}
+
+bool ParkingSystem::updateVehicle(const std::string &registration,
+                                  const std::string &ownerName,
+                                  const std::string &vehicleType)
+{
+    ParkedNode *vehicle = searchVehicleHashed(registration);
+    if (vehicle == nullptr)
+        return false;
+    std::string cleanOwner = trim(ownerName);
+    std::string cleanType = trim(vehicleType);
+    if (cleanOwner.empty() || cleanType.empty())
+        return false;
+    vehicle->vehicle.ownerName = cleanOwner;
+    vehicle->vehicle.vehicleType = cleanType;
     return true;
 }
 
@@ -253,15 +215,14 @@ void ParkingSystem::processWaitingQueue()
             waitingTail = nullptr;
 
         ParkedNode *newNode = new (std::nothrow) ParkedNode;
-        if (newNode == nullptr)
+        if (newNode == nullptr ||
+            !registrationIndex.insert(first->registration, newNode))
         {
+            delete newNode;
             first->next = waitingHead;
             waitingHead = first;
             if (waitingTail == nullptr)
                 waitingTail = first;
-            waitingTail = waitingTail;
-            while (waitingTail != nullptr && waitingTail->next != nullptr)
-                waitingTail = waitingTail->next;
             break;
         }
 
@@ -291,11 +252,17 @@ ParkedNode *ParkingSystem::searchVehicle(const std::string &registration) const
     return nullptr;
 }
 
+ParkedNode *ParkingSystem::searchVehicleHashed(const std::string &registration) const
+{
+    return registrationIndex.find(registration);
+}
+
 void ParkingSystem::removeParkedNode(ParkedNode *node)
 {
     if (node == nullptr)
         return;
 
+    registrationIndex.remove(node->vehicle.registration);
     if (parkedHead == node)
     {
         parkedHead = node->next;
@@ -321,14 +288,84 @@ long long ParkingSystem::calculateFee(std::time_t entryTime, std::time_t exitTim
     if (hours < 1)
         hours = 1;
     if (hours == 1)
-        return FIRST_HOUR_FEE;
-    return FIRST_HOUR_FEE + (hours - 1) * EXTRA_HOUR_FEE;
+        return hourlyFirstRate;
+    return hourlyFirstRate + (hours - 1) * hourlyAdditionalRate;
+}
+
+bool ParkingSystem::predictAvailabilityForHour(int hour,
+                                               double &availablePercent,
+                                               int &sampleDays) const
+{
+    availablePercent = 0.0;
+    sampleDays = 0;
+    if (hour < 0 || hour > 23)
+        return false;
+
+    bool sampled[30] = {};
+    int occupied[30] = {};
+    std::tm today = {};
+    std::time_t now = std::time(nullptr);
+    std::tm *localNow = std::localtime(&now);
+    if (localNow == nullptr)
+        return false;
+    today = *localNow;
+
+    for (HistoryNode *record = historyHead; record != nullptr; record = record->next)
+    {
+        std::tm entryDate = {};
+        std::tm exitDate = {};
+        std::tm *entryLocal = std::localtime(&record->entryTime);
+        if (entryLocal == nullptr)
+            continue;
+        entryDate = *entryLocal;
+        std::tm *exitLocal = std::localtime(&record->exitTime);
+        if (exitLocal == nullptr)
+            continue;
+        exitDate = *exitLocal;
+
+        for (int day = 0; day < 30; ++day)
+        {
+            std::tm target = today;
+            target.tm_mday -= day;
+            target.tm_hour = hour;
+            target.tm_min = 0;
+            target.tm_sec = 0;
+            target.tm_isdst = -1;
+            const std::time_t targetTime = std::mktime(&target);
+
+            std::tm date = target;
+            if (entryDate.tm_year == date.tm_year && entryDate.tm_yday == date.tm_yday)
+                sampled[day] = true;
+            if (exitDate.tm_year == date.tm_year && exitDate.tm_yday == date.tm_yday)
+                sampled[day] = true;
+            if (record->entryTime <= targetTime && targetTime < record->exitTime)
+            {
+                sampled[day] = true;
+                ++occupied[day];
+            }
+        }
+    }
+
+    double occupancyTotal = 0.0;
+    for (int day = 0; day < 30; ++day)
+    {
+        if (!sampled[day])
+            continue;
+        occupancyTotal += occupied[day] > slotCount ? slotCount : occupied[day];
+        ++sampleDays;
+    }
+    if (sampleDays == 0)
+        return false;
+
+    const double averageOccupancy = occupancyTotal / sampleDays;
+    availablePercent = 100.0 * (slotCount - averageOccupancy) / slotCount;
+    return true;
 }
 
 bool ParkingSystem::exitVehicle(const std::string &registration)
 {
     std::string normalized = toUpper(registration);
-    ParkedNode *node = searchVehicle(normalized);
+    ParkedNode *node = searchVehicleHashed(normalized);
     if (node == nullptr)
         return false;
 
@@ -352,8 +389,6 @@ bool ParkingSystem::exitVehicle(const std::string &registration)
     freeSlot(node->vehicle.slotNumber);
     removeParkedNode(node);
     processWaitingQueue();
-    saveToFile();
-
     std::cout << "Exit complete. Fee: Rs. " << fee << "\n";
     return true;
 }
@@ -387,8 +422,8 @@ void ParkingSystem::displaySlots() const
     std::cout << "\n--- Parking Slots ---\n";
     for (int i = 0; i < slotCount; ++i)
     {
-        std::string status = slots[i].occupied ? "Occupied" : "Available";
-        std::cout << "Slot " << std::setw(2) << slots[i].slotNumber
+        std::string status = slotData[i].occupied ? "Occupied" : "Available";
+        std::cout << "Slot " << std::setw(2) << slotData[i].slotNumber
                   << ": " << status << "\n";
     }
 }
@@ -431,38 +466,66 @@ void ParkingSystem::displayHistory() const
 
 void ParkingSystem::sortParkedVehiclesByRegistration()
 {
-    if (parkedHead == nullptr || parkedHead->next == nullptr)
-        return;
-
-    for (ParkedNode *i = parkedHead; i != nullptr; i = i->next)
-    {
-        ParkedNode *minimum = i;
-        for (ParkedNode *j = i->next; j != nullptr; j = j->next)
-        {
-            if (toUpper(j->vehicle.registration) < toUpper(minimum->vehicle.registration))
-                minimum = j;
-        }
-        if (minimum != i)
-            std::swap(i->vehicle, minimum->vehicle);
-    }
+    parkedHead = mergeSortBy(parkedHead, 0);
 }
 
 void ParkingSystem::sortParkedVehiclesByParkingTime()
 {
-    if (parkedHead == nullptr || parkedHead->next == nullptr)
-        return;
+    parkedHead = mergeSortBy(parkedHead, 1);
+}
 
-    for (ParkedNode *i = parkedHead; i != nullptr; i = i->next)
+void ParkingSystem::sortParkedVehiclesBySlot()
+{
+    parkedHead = mergeSortBy(parkedHead, 2);
+}
+
+ParkedNode *ParkingSystem::mergeSortBy(ParkedNode *head, int sortMode)
+{
+    if (head == nullptr || head->next == nullptr)
+        return head;
+
+    ParkedNode *slow = head;
+    ParkedNode *fast = head->next;
+    while (fast != nullptr && fast->next != nullptr)
     {
-        ParkedNode *earliest = i;
-        for (ParkedNode *j = i->next; j != nullptr; j = j->next)
-        {
-            if (j->vehicle.entryTime < earliest->vehicle.entryTime)
-                earliest = j;
-        }
-        if (earliest != i)
-            std::swap(i->vehicle, earliest->vehicle);
+        slow = slow->next;
+        fast = fast->next->next;
     }
+
+    ParkedNode *right = slow->next;
+    slow->next = nullptr;
+    ParkedNode *leftSorted = mergeSortBy(head, sortMode);
+    ParkedNode *rightSorted = mergeSortBy(right, sortMode);
+    return mergeSorted(leftSorted, rightSorted, sortMode);
+}
+
+ParkedNode *ParkingSystem::mergeSorted(ParkedNode *left,
+                                       ParkedNode *right,
+                                       int sortMode)
+{
+    ParkedNode sentinel;
+    ParkedNode *tail = &sentinel;
+    sentinel.next = nullptr;
+    while (left != nullptr && right != nullptr)
+    {
+        bool takeLeft = false;
+        if (sortMode == 0)
+            takeLeft = left->vehicle.registration <= right->vehicle.registration;
+        else if (sortMode == 1)
+            takeLeft = left->vehicle.entryTime <= right->vehicle.entryTime;
+        else
+            takeLeft = left->vehicle.slotNumber <= right->vehicle.slotNumber;
+
+        ParkedNode *selected = takeLeft ? left : right;
+        if (takeLeft)
+            left = left->next;
+        else
+            right = right->next;
+        tail->next = selected;
+        tail = selected;
+    }
+    tail->next = left != nullptr ? left : right;
+    return sentinel.next;
 }
 
 int ParkingSystem::parkedCount() const
@@ -493,9 +556,166 @@ int ParkingSystem::availableSlotCount() const
 {
     int count = 0;
     for (int i = 0; i < slotCount; ++i)
-        if (!slots[i].occupied)
+        if (!slotData[i].occupied)
             ++count;
     return count;
+}
+
+int ParkingSystem::capacity() const
+{
+    return slotCount;
+}
+
+bool ParkingSystem::setCapacity(int newCapacity)
+{
+    if (newCapacity < 1 || newCapacity > MAX_SLOTS || newCapacity < parkedCount())
+        return false;
+
+    for (ParkedNode *node = parkedHead; node != nullptr; node = node->next)
+        if (node->vehicle.slotNumber > newCapacity)
+            return false;
+
+    for (int i = 0; i < MAX_SLOTS; ++i)
+    {
+        slotData[i].slotNumber = i + 1;
+        slotData[i].occupied = false;
+    }
+
+    slotCount = newCapacity;
+    for (ParkedNode *node = parkedHead; node != nullptr; node = node->next)
+        occupySlot(node->vehicle.slotNumber);
+    processWaitingQueue();
+    return true;
+}
+
+bool ParkingSystem::setFeeRates(long long firstHour, long long additionalHour)
+{
+    if (firstHour < 0 || additionalHour < 0)
+        return false;
+    hourlyFirstRate = firstHour;
+    hourlyAdditionalRate = additionalHour;
+    return true;
+}
+
+long long ParkingSystem::firstHourRate() const
+{
+    return hourlyFirstRate;
+}
+
+long long ParkingSystem::additionalHourRate() const
+{
+    return hourlyAdditionalRate;
+}
+
+bool ParkingSystem::restoreParkedVehicle(const std::string &registration,
+                                         const std::string &ownerName,
+                                         const std::string &vehicleType,
+                                         int slotNumber,
+                                         std::time_t entryTime)
+{
+    if (registration.empty() || ownerName.empty() || vehicleType.empty() ||
+        slotNumber < 1 || slotNumber > slotCount ||
+        isDuplicateRegistration(registration) || slotData[slotNumber - 1].occupied)
+        return false;
+
+    ParkedNode *node = new (std::nothrow) ParkedNode;
+    if (node == nullptr)
+        return false;
+    node->vehicle.registration = toUpper(registration);
+    node->vehicle.ownerName = trim(ownerName);
+    node->vehicle.vehicleType = trim(vehicleType);
+    node->vehicle.slotNumber = slotNumber;
+    node->vehicle.entryTime = entryTime;
+    if (!registrationIndex.insert(node->vehicle.registration, node))
+    {
+        delete node;
+        return false;
+    }
+    node->next = parkedHead;
+    parkedHead = node;
+    occupySlot(slotNumber);
+    return true;
+}
+
+bool ParkingSystem::restoreWaitingVehicle(const std::string &registration,
+                                          const std::string &ownerName,
+                                          const std::string &vehicleType)
+{
+    if (registration.empty() || ownerName.empty() || vehicleType.empty() ||
+        isDuplicateRegistration(registration))
+        return false;
+    int before = waitingCount();
+    addWaitingVehicle(toUpper(registration), trim(ownerName), trim(vehicleType));
+    return waitingCount() == before + 1;
+}
+
+bool ParkingSystem::restoreHistoryRecord(const std::string &registration,
+                                         const std::string &ownerName,
+                                         const std::string &vehicleType,
+                                         int slotNumber,
+                                         std::time_t entryTime,
+                                         std::time_t exitTime,
+                                         long long fee)
+{
+    HistoryNode *node = new (std::nothrow) HistoryNode;
+    if (node == nullptr)
+        return false;
+    node->registration = toUpper(registration);
+    node->ownerName = ownerName;
+    node->vehicleType = vehicleType;
+    node->slotNumber = slotNumber;
+    node->entryTime = entryTime;
+    node->exitTime = exitTime;
+    node->fee = fee;
+    node->next = historyHead;
+    historyHead = node;
+    return true;
+}
+
+void ParkingSystem::clear()
+{
+    while (parkedHead != nullptr)
+    {
+        ParkedNode *oldNode = parkedHead;
+        parkedHead = parkedHead->next;
+        delete oldNode;
+    }
+    while (waitingHead != nullptr)
+    {
+        WaitingNode *oldNode = waitingHead;
+        waitingHead = waitingHead->next;
+        delete oldNode;
+    }
+    while (historyHead != nullptr)
+    {
+        HistoryNode *oldNode = historyHead;
+        historyHead = historyHead->next;
+        delete oldNode;
+    }
+    waitingTail = nullptr;
+    registrationIndex.clear();
+    for (int i = 0; i < slotCount; ++i)
+        slotData[i].occupied = false;
+}
+
+ParkedNode *ParkingSystem::parkedVehicles() const
+{
+    return parkedHead;
+}
+
+WaitingNode *ParkingSystem::waitingVehicles() const
+{
+    return waitingHead;
+}
+
+HistoryNode *ParkingSystem::historyRecords() const
+{
+    return historyHead;
+}
+
+const ParkingSlot *ParkingSystem::parkingSlots() const
+{
+    return slotData;
 }
 
 void ParkingSystem::displayStatistics() const
@@ -511,153 +731,4 @@ void ParkingSystem::displayStatistics() const
     std::cout << "Waiting vehicles: " << waitingCount() << "\n";
     std::cout << "Completed parking records: " << historyCount() << "\n";
     std::cout << "Total revenue: Rs. " << revenue << "\n";
-}
-
-void ParkingSystem::saveToFile() const
-{
-    std::size_t slash = dataFile.find_last_of("/\\");
-    if (slash != std::string::npos)
-    {
-        std::string directory = dataFile.substr(0, slash);
-        _mkdir(directory.c_str());
-    }
-
-    std::ofstream output(dataFile.c_str());
-    if (!output)
-    {
-        std::cerr << "Error: cannot open " << dataFile << " for saving.\n";
-        return;
-    }
-
-    for (ParkedNode *node = parkedHead; node != nullptr; node = node->next)
-    {
-        output << "P|" << escapeField(node->vehicle.registration) << "|"
-               << escapeField(node->vehicle.ownerName) << "|"
-               << escapeField(node->vehicle.vehicleType) << "|"
-               << node->vehicle.slotNumber << "|" << node->vehicle.entryTime << "\n";
-    }
-    for (WaitingNode *node = waitingHead; node != nullptr; node = node->next)
-    {
-        output << "W|" << escapeField(node->registration) << "|"
-               << escapeField(node->ownerName) << "|"
-               << escapeField(node->vehicleType) << "\n";
-    }
-
-    std::function<void(HistoryNode *)> writeHistory = [&](HistoryNode *node)
-    {
-        if (node == nullptr)
-            return;
-        writeHistory(node->next);
-        output << "H|" << escapeField(node->registration) << "|"
-               << escapeField(node->ownerName) << "|"
-               << escapeField(node->vehicleType) << "|"
-               << node->slotNumber << "|" << node->entryTime << "|"
-               << node->exitTime << "|" << node->fee << "\n";
-    };
-    writeHistory(historyHead);
-}
-
-bool ParkingSystem::loadFromFile()
-{
-    std::ifstream input(dataFile.c_str());
-    if (!input)
-        return false;
-
-    std::string line;
-    while (std::getline(input, line))
-    {
-        std::string fields[8];
-        int fieldCount = 0;
-        std::string current;
-        bool escaped = false;
-        for (std::size_t i = 0; i < line.size(); ++i)
-        {
-            if (line[i] == '\\' && i + 1 < line.size() && !escaped)
-            {
-                escaped = true;
-                current += line[i];
-            }
-            else if (line[i] == '|' && !escaped)
-            {
-                if (fieldCount < 8)
-                    fields[fieldCount++] = current;
-                current.clear();
-                escaped = false;
-            }
-            else
-            {
-                current += line[i];
-                escaped = false;
-            }
-        }
-        if (fieldCount < 8)
-            fields[fieldCount++] = current;
-
-        if (fieldCount == 0)
-            continue;
-
-        if (fields[0] == "P" && fieldCount >= 6)
-        {
-            std::string registration = unescapeField(fields[1]);
-            std::string owner = unescapeField(fields[2]);
-            std::string type = unescapeField(fields[3]);
-            int slot = 0;
-            std::time_t entryTime = 0;
-            std::stringstream slotStream(fields[4]);
-            std::stringstream timeStream(fields[5]);
-            slotStream >> slot;
-            timeStream >> entryTime;
-            if (slot >= 1 && slot <= slotCount && !isDuplicateRegistration(registration))
-            {
-                bool slotAvailable = true;
-                for (int i = 0; i < slotCount; ++i)
-                    if (slots[i].slotNumber == slot && slots[i].occupied)
-                        slotAvailable = false;
-                if (slotAvailable)
-                {
-                    ParkedNode *node = new (std::nothrow) ParkedNode;
-                    if (node != nullptr)
-                    {
-                        node->vehicle.registration = toUpper(registration);
-                        node->vehicle.ownerName = owner;
-                        node->vehicle.vehicleType = type;
-                        node->vehicle.slotNumber = slot;
-                        node->vehicle.entryTime = entryTime;
-                        node->next = parkedHead;
-                        parkedHead = node;
-                        occupySlot(slot);
-                    }
-                }
-            }
-        }
-        else if (fields[0] == "W" && fieldCount >= 4)
-        {
-            std::string registration = unescapeField(fields[1]);
-            std::string owner = unescapeField(fields[2]);
-            std::string type = unescapeField(fields[3]);
-            if (!registration.empty() && !isDuplicateRegistration(registration))
-                addWaitingVehicle(toUpper(registration), owner, type);
-        }
-        else if (fields[0] == "H" && fieldCount >= 8)
-        {
-            HistoryNode *node = new (std::nothrow) HistoryNode;
-            if (node != nullptr)
-            {
-                node->registration = unescapeField(fields[1]);
-                node->ownerName = unescapeField(fields[2]);
-                node->vehicleType = unescapeField(fields[3]);
-                std::stringstream slotStream(fields[4]);
-                std::stringstream entryStream(fields[5]);
-                std::stringstream exitStream(fields[6]);
-                std::stringstream feeStream(fields[7]);
-                slotStream >> node->slotNumber;
-                entryStream >> node->entryTime;
-                exitStream >> node->exitTime;
-                feeStream >> node->fee;
-                node->next = historyHead;
-                historyHead = node;
-            }
-        }
-    }
-    return true;
 }

@@ -5,10 +5,16 @@
             "name": "Run Smart Parking",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/build/smart_parking.exe",
+            "program": "${workspaceFolder}/build/qt/smart_parking.exe",
             "cwd": "${workspaceFolder}",
             "stopAtEntry": false,
-            "externalConsole": false
+            "externalConsole": false,
+            "environment": [
+                {
+                    "name": "PATH",
+                    "value": "C:\\Qt\\Tools\\mingw1310_64\\bin;C:\\Qt\\6.10.3\\mingw_64\\bin;${env:PATH}"
+                }
+            ]
         }
     ]
 }

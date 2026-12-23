@@ -6,3 +6,9 @@ dist/
 *.pdb
 .vscode/*.log
 data/test_*.txt
+data/*.txt
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+.vscode/CMakeUserPresets.json
+aqtinstall.log

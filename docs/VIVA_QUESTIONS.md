@@ -1,61 +1,81 @@
 # Viva Questions and Answers
 
-## 1. Why does this project use a singly linked list?
+## 1. Why use an array for parking slots?
 
-It stores parked vehicles dynamically and allows insertion and deletion without preallocating a fixed number of nodes.
+The facility has a bounded capacity. The array stores slot state compactly and a linear scan can find the lowest-numbered free slot in O(S).
 
-## 2. Why is an array used for parking slots?
+## 2. Why use a singly linked list for parked vehicles?
 
-Slots have fixed positions and array indexing is suitable for fast direct slot inspection.
+The active vehicle count changes at runtime. Linked nodes allow dynamic insertion and removal without a fixed vehicle-record array.
 
-## 3. How does the waiting queue work?
+## 3. How does the FCFS queue work?
 
-It is manually implemented with `waitingHead` and `waitingTail`. New vehicles enter at the tail and the oldest vehicle leaves at the head.
+The custom queue appends at `waitingTail` and removes from `waitingHead`. Enqueue and dequeue are O(1).
 
-## 4. What is the advantage of FIFO?
+## 4. How is history implemented?
 
-It ensures that overflow vehicles receive the first available slot in their arrival order.
+Each completed exit allocates a `HistoryNode` and pushes it onto `historyHead`. The newest exit is first, matching LIFO stack behavior.
 
-## 5. How is vehicle history implemented?
+## 5. Why use a hash table as well as linear search?
 
-With a manually linked stack. Every exit pushes a `HistoryNode` onto `historyHead`.
+Linear search is easy to explain and has O(N) worst-case time. The chained hash table accelerates normal registration lookup to average O(1). Both remain implemented.
 
-## 6. What is the linear-search complexity?
+## 6. How are hash collisions handled?
 
-The worst case is O(N), and the space complexity is O(1).
+Each bucket points to a linked chain of entries. Keys in the same bucket are compared while traversing that chain.
 
-## 7. How does sorting work?
+## 7. What is the worst-case hash lookup complexity?
 
-It uses selection sort on the parked linked list and compares registration strings or entry timestamps.
+O(N), if many keys collide into one bucket. Average lookup is O(1) with a suitable hash distribution and low load factor.
 
-## 8. What is sorting complexity?
+## 8. Why use Merge Sort for the linked list?
 
-O(N^2) time and O(1) additional space.
+Merge Sort runs in O(N log N) time and fits linked lists because it can merge by relinking nodes without requiring random access.
 
-## 9. How are duplicate registrations prevented?
+## 9. Does sorting break the hash table?
 
-The registration is normalized to uppercase and compared against every parked and waiting record.
+No. The sorting algorithm relinks existing `ParkedNode` objects rather than moving vehicle contents into other nodes. The index's node addresses remain valid.
 
-## 10. How is a free slot found?
+## 10. How does the parking graph work?
 
-The slot array is scanned from slot 1 upward for the first element whose occupied flag is false.
+Six zones are represented by an adjacency matrix. Breadth-first search visits neighbors by distance and returns the first available zone.
 
-## 11. How is persistence implemented?
+## 11. What is BFS complexity here?
 
-Records are serialized into `data/parking_records.txt` and parsed on startup.
+O(V²) time with an adjacency matrix and O(V) auxiliary memory.
 
-## 12. How is parking fee calculated?
+## 12. How is duplicate detection performed?
 
-The project rounds the duration upward to whole hours. The first hour is Rs. 50 and each additional hour is Rs. 30.
+Registrations are trimmed and uppercased. The active hash table and waiting queue are both checked before accepting a new vehicle.
 
-## 13. What happens to a waiting vehicle after exit?
+## 13. How is billing rounded?
 
-The exit removes the vehicle, frees the slot, dequeues the waiting head, and parks it in the freed slot.
+Elapsed seconds are rounded up to whole hours. First-hour and additional-hour rates are configurable, with default values of Rs. 50 and Rs. 30.
 
-## 14. What happens if memory allocation fails?
+## 14. How does automatic waiting-queue processing work?
 
-The linked-node creation uses `new (std::nothrow)`. The function rejects the operation instead of crashing.
+After an exit frees a slot, the queue head is removed and a new active node is assigned to that slot.
 
-## 15. What are this project's limitations?
+## 15. What is stored in SQLite?
 
-It uses a local text file, console UI, fixed slot array, and one application process.
+Vehicle details, slot state, active records, waiting positions, completed-history snapshots, and settings are stored in related tables.
+
+## 16. Why use a partial unique index?
+
+It guarantees that a registration can have at most one active parking record while still allowing multiple completed history records.
+
+## 17. How are SQLite updates made durable?
+
+The app writes a snapshot inside a database transaction and commits it. On failure it rolls back and reloads the last committed snapshot into memory.
+
+## 18. Why persist history owner/category on the history row?
+
+Those details represent the receipt at exit time. Later changes to a vehicle's current owner/category should not rewrite old history.
+
+## 19. How does the hourly availability estimate work?
+
+It checks historical completed sessions from the last 30 days against the selected hour, averages occupancy over observed days, and converts average occupancy to an availability percentage. It is a heuristic, not a guarantee.
+
+## 20. What are the current limitations?
+
+The application targets one local user, at most 20 spaces, and local SQLite. The Windows host's Device Guard policy prevented runtime validation of the generated binaries, so final test execution must be repeated on an authorized machine.

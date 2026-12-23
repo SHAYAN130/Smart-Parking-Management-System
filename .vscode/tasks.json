@@ -2,19 +2,15 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "C/C++: build Smart Parking",
+            "label": "CMake: build Smart Parking",
             "type": "shell",
-            "command": "g++.exe",
+            "command": "powershell.exe",
             "args": [
-                "-std=c++17",
-                "-Wall",
-                "-Wextra",
-                "-Wpedantic",
-                "-I${workspaceFolder}/include",
-                "${workspaceFolder}/src/main.cpp",
-                "${workspaceFolder}/src/ParkingSystem.cpp",
-                "-o",
-                "${workspaceFolder}/build/smart_parking.exe"
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}\\scripts\\build.ps1"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
@@ -26,24 +22,55 @@
             "problemMatcher": "$gcc"
         },
         {
-            "label": "C/C++: build and run tests",
+            "label": "CMake: build and run DSA tests",
             "type": "shell",
-            "command": "g++.exe",
+            "command": "powershell.exe",
             "args": [
-                "-std=c++17",
-                "-Wall",
-                "-Wextra",
-                "-Wpedantic",
-                "-I${workspaceFolder}/include",
-                "${workspaceFolder}/tests/test_parking.cpp",
-                "${workspaceFolder}/src/ParkingSystem.cpp",
-                "-o",
-                "${workspaceFolder}/build/test_parking.exe"
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}\\scripts\\build.ps1",
+                "-Tests"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
             },
             "problemMatcher": "$gcc"
+        },
+        {
+            "label": "CMake: create release package",
+            "type": "shell",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}\\scripts\\build.ps1",
+                "-Release"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Run Smart Parking",
+            "type": "shell",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}\\scripts\\run.ps1"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: build Smart Parking",
+            "problemMatcher": []
         }
     ]
 }
