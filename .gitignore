@@ -1,0 +1,8 @@
+build/
+dist/
+*.exe
+*.o
+*.obj
+*.pdb
+.vscode/*.log
+data/test_*.txt

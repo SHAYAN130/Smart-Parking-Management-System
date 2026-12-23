@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run Smart Parking",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/smart_parking.exe",
+            "cwd": "${workspaceFolder}",
+            "stopAtEntry": false,
+            "externalConsole": false
+        }
+    ]
+}
